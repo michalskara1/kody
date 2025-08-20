@@ -1,0 +1,1858 @@
+*do file vypocita modely pvar (ktere nejedou), xtvar na vybranych datasetech pro zpozdeni 1-5, zpozdeni neni zvoleno na zaklade AIC, protoze pvarsoc nejede
+*xtvar se vypocita jak pro s interakci pred a po zdaneni
+*xtvar je zkonstruovany jak pro s interakcnim clenem tak bez jako baseline
+*dale se vypocita LP zatim jen do 5. zpozdeni
+
+********************************************************************************
+***************************Panel VAR naše data**********************************
+********************************************************************************
+clear all
+set matsize 900
+
+set matsize 10000
+set maxvar 32000
+set more off
+
+*global path "C:\PEF_ESF\PEF\Doktorat\vysledky_tax\vary"
+global path "N:\disertacka\skript"
+
+
+*cd "C:\Users\Lenovo Legion Y520\OneDrive - Mendelova univerzita v Brně\Přílohy\Michal Škára\new\data\tax"
+cd "N:\disertacka\skript"		
+
+*vytvoreni datasetu
+{
+*df replika
+
+* 1. Získej seznam států ze data_replika.dta
+use "data_replika.dta", clear
+keep iso2c   // nebo uprav podle názvu proměnné, např. country
+duplicates drop
+
+* 2. Ulož dočasně seznam států
+tempfile staty
+save `staty'
+
+* 3. Načti hlavní data a proveď merge
+use "data_nebalanc_gini.dta", clear
+
+merge m:1 iso2c using `staty'   // pokud máš v hlavních datech více řádků na stát
+
+keep if _merge==3    // pouze státy, které jsou v obou souborech
+
+drop _merge
+
+* 4. Ulož nový dataset
+save "data_filtered.dta", replace
+{
+clear all
+use "data_filtered.dta" 
+xtset id year
+gen miss_normpc = ///
+    (hh_ls1 == .) | (gini_pre == .) | (gini_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_pre == .) | (int_po == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+
+xtdescribe
+save "dataj.dta", replace
+
+
+clear all
+use "dataj.dta"
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "dataj_41_83_21.dta", replace
+
+clear all
+use "dataj.dta"
+xtset id year
+keep if year>=1996 & year<=2022
+save "dataj_96_.dta", replace
+}
+
+* df gini
+{
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+gen miss_normpc = ///
+    (hh_ls1 == .) | (gini_pre == .) | (gini_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_pre == .) | (int_po == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+
+xtdescribe
+save "data.dta", replace
+
+
+clear all
+use "data.dta"
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "data_41_83_21.dta", replace
+
+clear all
+use "data.dta"
+xtset id year
+keep if year>=1996 & year<=2022
+save "data_96_.dta", replace
+
+*BIS
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+
+gen miss_normpc = ///
+    (hh_ls1bis == .) | (gini_pre == .) | (gini_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_pre_bis == .) | (int_po_bis == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+
+save "data_bis.dta", replace
+
+clear all
+use "data_bis.dta" 
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2019
+save "data_41_83_21bis.dta", replace
+
+clear all
+use "data_bis.dta" 
+xtset id year
+keep if year>=2001 & year<=2023
+save "data_2001bis.dta", replace
+}
+
+* df palm
+{
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+gen miss_normpc = ///
+    (hh_ls1 == .) | (palma_ratio_pre == .) | (palma_ratio_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_pre_palm == .) | (int_pop_palm == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+*Vyfiltrujeme státy s extrémními hodnotami
+summarize palma_ratio_pre, detail
+egen palma_max = max(palma_ratio_pre), by (id)
+egen p93 = pctile(palma_ratio_pre), p(93)
+order iso2c year palma* p93
+keep if palma_max<p93
+drop palma_max p93
+
+
+xtdescribe
+save "datap.dta", replace
+
+
+
+clear all
+use "datap.dta"
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "datap_41_83_21.dta", replace
+
+clear all
+use "datap.dta"
+xtset id year
+keep if year>=1996 & year<=2022
+save "datap_96_.dta", replace
+
+*BIS
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+
+gen miss_normpc = ///
+    (hh_ls1bis == .) | (palma_ratio_pre == .) | (palma_ratio_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_pre_palm_bis == .) | (int_pop_palm_bis == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+*Vyfiltrujeme státy s extrémními hodnotami
+summarize palma_ratio_pre, detail
+egen palma_max = max(palma_ratio_pre), by (id)
+egen p95 = pctile(palma_ratio_pre), p(95)
+order iso2c year palma* p95
+keep if palma_max<p95
+drop palma_max p95
+
+save "datap_bis.dta", replace
+
+clear all
+use "datap_bis.dta" 
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "datap_41_83_21bis.dta", replace
+
+clear all
+use "datap_bis.dta" 
+xtset id year
+keep if year>=2001 & year<=2023
+save "datap_2001bis.dta", replace
+}
+
+* df kuznets
+{
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+gen miss_normpc = ///
+    (hh_ls1 == .) | (kuznets_pre == .) | (kuznets_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_kuzn_pre == .) | (int_kuzn_po == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+*Vyfiltrujeme státy s extrémními hodnotami
+summarize kuznets_pre, detail
+egen kuzn_max = max(kuznets_pre), by (id)
+egen p95 = pctile(kuznets_pre), p(90)
+order iso2c year kuzn* p95
+keep if kuzn_max<p95
+drop kuzn_max p95
+
+
+xtdescribe
+save "datak.dta", replace
+
+
+
+clear all
+use "datak.dta"
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "datak_41_83_21.dta", replace
+
+clear all
+use "datak.dta"
+xtset id year
+keep if year>=1996 & year<=2022
+save "datak_96_.dta", replace
+
+*BIS
+clear all
+use "data_nebalanc_gini.dta" 
+xtset id year
+
+gen miss_normpc = ///
+    (hh_ls1bis == .) | (kuznets_pre == .) | (kuznets_post == .) | ///
+    (log_gdp2015 == .) | (log_gdp_pc2015 == .) | ///
+    (int_kuzn_pre == .) | (int_kuzn_po == .) | ///
+    (log_rhh_debt_bis_usd == .) | ///
+	(lrate_adj == .) | (srate_adj == .) | ///
+    (NID_NGDP == .) | (BCA_NGDPD == .) | (cpi_adj == .)
+
+keep if miss_normpc==0 
+gen one = 1
+egen tobs = sum(one), by (id)
+
+* Vypočítej rozdíl let v rámci každého id
+gen t_diff = year - year[_n-1] if id == id[_n-1]
+
+* Oprav výpočet mezery – nezahrnuj chybějící hodnoty
+gen gap = (t_diff > 1) if t_diff != .
+order iso2c year t_diff 
+
+* Všechno ostatní nastav explicitně na 0 (včetně prvního řádku každého id)
+replace gap = 0 if gap == .
+
+* Vytvoř příznak, zda dané ID má aspoň jednu mezeru
+egen id_has_gap = max(gap), by(id)
+order iso2c year t_diff gap id_has_gap
+
+* Ponecháme pouze ty země, které NEMAJÍ mezery
+keep if id_has_gap == 0
+*Vyfiltrujeme státy s extrémními hodnotami
+summarize kuznets_pre, detail
+egen kuzn_max = max(kuznets_pre), by (id)
+egen p95 = pctile(kuznets_pre), p(95)
+order iso2c year kuzn* p95
+keep if kuzn_max>p95
+drop kuzn_max p95
+
+save "datak_bis.dta", replace
+
+clear all
+use "datak_bis.dta" 
+xtset id year
+keep if tobs>=41 & year>=1983 & year<=2021
+save "datak_41_83_21bis.dta", replace
+
+clear all
+use "datak_bis.dta" 
+xtset id year
+keep if year>=2001 & year<=2023
+save "datak_2001bis.dta", replace
+}
+
+}
+
+
+
+use "datak.dta"
+*****************************
+*vysvětelovane a vysvětlujici jsou stacionarni, ale vysvětlovana ne
+*****************************
+*
+{
+foreach var in log_gdp2015 log_gdp_pc2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtunitroot fisher `var', dfuller lags(1)
+}
+
+*
+foreach var in log_gdp2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtunitroot fisher `var', pperron lags(1)
+}
+
+* 
+foreach var in log_gdp2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtfisher `var', lags(1)
+}
+
+
+*
+foreach var in log_gdp2015 log_gdp_pc2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtunitroot ips `var',  lags(aic)
+}
+
+*
+foreach var in log_gdp2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtunitroot llc `var',  lags(aic)
+}
+
+
+*****************************
+*kontrolni jsou stacionarni i v levelech
+*****************************
+foreach var in d_log_gdp_pc2015 d_lrate_adj d_srate_adj d_cpi_adj d_NID_NGDP d_BCA_NGDPD lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD{
+xtunitroot fisher `var', dfuller lags(1) 
+}
+
+*
+foreach var in d_log_gdp_pc2015 d_lrate_adj d_srate_adj d_cpi_adj d_NID_NGDP d_BCA_NGDPD lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD{
+xtunitroot fisher `var', pperron lags(1)
+}
+
+* 
+foreach var in d_log_gdp_pc2015 d_lrate_adj d_srate_adj d_cpi_adj d_NID_NGDP d_BCA_NGDPD lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD{
+xtfisher `var', lags(1)
+}
+
+
+*
+foreach var in d_log_gdp_pc2015 d_lrate_adj d_srate_adj d_cpi_adj d_NID_NGDP d_BCA_NGDPD lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD{
+xtunitroot ips `var',  lags(aic)
+}
+
+*
+foreach var in d_log_gdp_pc2015 d_lrate_adj d_srate_adj d_cpi_adj d_NID_NGDP d_BCA_NGDPD lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD{
+xtunitroot llc `var',  lags(1)
+}
+}
+
+}
+
+
+*unit shock -> vše ve stejné jednotce
+*xtvar2 D.log_gdp2015 D.gini_pre D.hh_ls1 D.int_pre, lags(5) stirf step(15) mc level(95)
+*est store fe_var1
+*est table fe_var1  , b(%9.3f) star(0.01 0.05 0.1) stat(N, N_g, g)
+*outreg2 fe_var1 using $path\table1, replace excel stat(coef se) dec(3)
+
+
+*Brambor T, Clark WR, Golder M. Understanding Interaction Models: Improving Empirical Analyses. Political Analysis. 2006;14(1):63-82. doi:10.1093/pan/mpi014
+
+******************************************
+*LP
+******************************************
+*udelat pro gmm
+*mene heterogeni soubor
+
+
+
+*matrix V = e(V)
+*matrix list V
+*scalar cov_hh_ls1_int_pre = V["L0.d_hh_ls1", "L0.d_int_pre"]
+*display cov_hh_ls1_int_pre
+
+*kointegrace
+clear all
+use "data_41_83_21bis.dta"  // Seznam datasetů
+xtset id year
+xtpedroni log_gdp2015 hh_ls1bis gini_pre int_pre_bis, lags(3)
+xtwest log_gdp2015 hh_ls1bis gini_pre int_pre_bis, lags(3)
+xtcointtest kao log_gdp2015 hh_ls1bis gini_pre int_pre_bis, lags(3)
+
+
+misstable summarize log_gdp2015 hh_ls1bis gini_pre int_pre_bis
+describe log_gdp2015 hh_ls1bis gini_pre int_pre
+
+
+
+*je pritomna endogenita?
+clear all
+use "data.dta"  // Seznam datasetů
+
+xtivreg2 F.log_gdp2015 L(0/5).hh_ls1 L(0/5).gini_pre L(0/5).int_pre L(0/5).log_gdp2015, fe robust cluster(id)
+est store OLS
+
+xtivreg2 F.d_log_gdp2015 (L(0/5).d_hh_ls1 L(0/5).d_int_pre = ///
+	L.L2(0/5).d_hh_ls1 L.L2(0/5).d_int_pre), fe  
+	est store IV
+
+hausman IV OLS, sigmamore
+
+*multikolinearita
+    use "data.dta", clear
+pwcorr hh_ls1 gini_pre int_pre log_gdp_lcu lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD, sig star(0.05)
+pwcorr hh_ls1 gini_post int_po log_gdp_lcu lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD, sig star(0.05)
+
+reg log_gdp_lcu hh_ls1 gini_pre int_pre lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD
+vif
+
+reg log_gdp_lcu hh_ls1 gini_post int_po lrate_adj srate_adj cpi_adj NID_NGDP BCA_NGDPD
+vif
+
+*kointegrace?
+
+local lagik 2 
+local delays "0/4"
+forvalues t = 1/10 {
+    use "data.dta", clear
+    xtreg F`t'.log_gdp_lcu ///
+        L(0/4).hh_ls L(0/4).gini_pre L(0/4).int_pre ///
+        L(0/4).log_gdp_lcu ///
+        L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+        L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+    predict e_t`t', ue
+    save "residua_model`t'.dta", replace
+}
+
+clear
+forvalues t = 1/10 {
+use "residua_model`t'.dta"
+*keep if e_t1!=.
+xtset id year
+*xtunitroot ips e_t1,  lags(aic)
+xtunitroot fisher e_t`t', dfuller lags(1) 
+xtunitroot fisher e_t`t', pperron lags(1) 
+xtfisher e_t`t', lags(1) 
+}
+
+
+foreach var in log_gdp2015 log_gdp_pc2015 hh_ls1 hh_ls1bis gini_pre gini_post int_pre int_po  d_log_gdp2015 d_hh_ls1 d_hh_ls1bis d_gini_pre d_gini_post d_int_pre d_int_po{
+xtunitroot ips `var',  lags(aic)
+xtunitroot fisher `var', dfuller lags(1) 
+}
+
+
+
+*zvolení řádz zpoždění
+* Načtení dat (předpokládám, že už jsou načtena)
+
+* Převedení dat na panelovou strukturu – uprav ID a čas podle svých proměnných
+clear all
+use "data_41_83_21bis.dta"
+
+* Výběr zpoždění do pVAR – testuješ např. 1 až 5 zpoždění
+pvarsoc d_log_gdp2015 d_hh_ls1 d_gini_pre d_int_pre, maxlag(5)
+
+********************************************************
+*podívat se na palm a kuznets, jestli nejsou derave, tudiz upravit datasety
+********************************************************
+
+*******************************************************
+*GDD
+*******************************************************
+*baseline
+global path "N:\disertacka\skript\vysledky_jorda_vzorek_kontrol"
+local lagik 2 
+clear all
+*local datasets "data.dta" // Seznam datasetů
+*local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+local datasets "dataj.dta dataj_41_83_21.dta dataj_96_.dta" // Seznam datasetů
+local delays "0/4 0/3 0/2 0/1 0"
+*local delays "0/4"
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+			foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+
+            foreach var in hh_ls1 {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            save "${path}/`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`ypsilon' ///
+                    L(`delay').hh_ls1  ///
+					L(`delay').log_gdp_pc2015 ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpr`t'
+
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+				
+                outreg2 using ${path}/lp_results_pre_`delay_clean'.xls, append ///
+                    ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+
+                use "${path}/`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in hh_ls1 {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+
+                save "${path}/`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+			}
+		}
+    }
+
+*baseline diff
+global path "N:\disertacka\skript\vysledky_jorda_vzorek_kontrol"
+local lagik 2 
+clear all
+*local datasets "data.dta" // Seznam datasetů
+*local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+local datasets "dataj.dta dataj_41_83_21.dta dataj_96_.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/4 0/3 0/2 0/1 0"                // Rozsahy zpoždění
+*local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+local ypsilons log_gdp_lcu_Fd log_cons_lcu_Fd
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+			foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+
+            foreach var in d_hh_ls {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            save "${path}/d_`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 `ypsilon'`t' ///
+                    L(`delay').d_hh_ls  ///
+					L(`delay').d_log_gdp_pc2015 ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpr`t'
+                    
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+					
+                outreg2 using lp_results_pre_`delay_clean'.xls, append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                use "${path}/d_`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+
+                save "${path}/d_`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+			}
+		}
+    }
+	
+
+*gini
+global path "N:\disertacka\skript\vysledky_gini"
+local lagik 2 
+clear all
+local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+*local datasets "dataj.dta dataj_41_83_21.dta dataj_96_.dta" // Seznam datasetů
+local delays "0/4"                // Rozsahy zpoždění
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+            foreach ypsilon in `ypsilons'{
+                *** Inicializace IRF struktury
+                clear
+                tempfile JORDA
+                set obs 11
+                gen hor = _n - 1
+
+                foreach var in hh_ls1 gini_post int_po {
+                    gen b_post_`var' = 0 if hor == 0
+                    gen se_post_`var' = 0 if hor == 0
+                }
+
+                foreach var in hh_ls1 gini_pre int_pre {
+                    gen b_pre_`var' = 0 if hor == 0
+                    gen se_pre_`var' = 0 if hor == 0
+                }
+
+                * Kovariance
+                gen cov_pre_hh_ls1_int_pre = 0 if hor == 0
+                gen cov_post_hh_ls1_int_po = 0 if hor == 0
+
+                save "${path}/`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", empty replace
+
+                * === PRE OBDOBÍ ===
+                tempname outreg_results_levels
+                log using `outreg_results_levels', text replace
+
+                forv t=1/10 {
+                    use "${path}/`dataset'", clear
+                    xtivreg2 F`t'.`ypsilon' ///
+                        L(`delay').hh_ls1 L(`delay').gini_pre L(`delay').int_pre ///
+                        L(`delay').`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                        L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                        L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                    est store vse_Kpr`t'
+
+                    // Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                    outreg2 using "${path}/gini_results_pre.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                    matrix V = e(V)
+                    cap scalar cov_hh_ls1_int_pre = V["L0.hh_ls1", "L0.int_pre"]
+
+                    use "${path}/`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                    foreach var in hh_ls1 gini_pre int_pre {
+                        replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                        replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                    }
+
+                    if _rc == 0 {
+                        replace cov_pre_hh_ls1_int_pre = cov_hh_ls1_int_pre if hor == `t'
+                    }
+
+                    save "${path}/`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+                }
+                log close
+
+                * === POST OBDOBÍ ===
+                tempname outreg_results_post
+                log using `outreg_results_post', text replace
+
+                forv t=1/10 {
+                    use "${path}/`dataset'", clear
+                    xtivreg2 F`t'.`ypsilon' ///
+                        L(`delay').hh_ls1 L(`delay').gini_post L(`delay').int_po ///
+                        L(`delay').`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                        L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                        L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                    est store vse_Kpo`t'
+
+                    // Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                    outreg2 using "${path}/gini_lp_results_po.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                    matrix V = e(V)
+                    cap scalar cov_hh_ls1_int_po = V["L0.hh_ls1", "L0.int_po"]
+
+                    use "${path}/`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                    foreach var in hh_ls1 gini_post int_po {
+                        replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                        replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                    }
+
+                    if _rc == 0 {
+                        replace cov_post_hh_ls1_int_po = cov_hh_ls1_int_po if hor == `t'
+                    }
+
+                    save "${path}/`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+                }
+                log close
+            }
+        }
+   }
+
+
+
+*gini diff
+global path "N:\disertacka\skript\vysledky_gini"
+local lagik 2 
+clear all
+local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+*local datasets "dataj.dta dataj_41_83_21.dta dataj_96_.dta" // Seznam datasetů
+*local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/4"                 // Rozsahy zpoždění
+*local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+local ypsilons log_gdp_lcu log_cons_lcu
+					
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach diff in `diff_vars' {
+        if `diff' == 0 local prefix ""
+        if `diff' == 1 local prefix "d_"
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+			foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in d_hh_ls d_gini_post d_int_po {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+
+            foreach var in d_hh_ls d_gini_pre d_int_pre {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            * Kovariance
+            gen cov_pre_hh_ls_int_pre = 0 if hor == 0
+            gen cov_post_hh_ls_int_po = 0 if hor == 0
+
+            save "${path}/d_`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_gini_pre L(`delay').d_int_pre ///
+					    L(`delay').d_`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                        L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                        L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kprd_`t'
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+					
+                outreg2 using "${path}/d_gini_results_pre.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+						
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_pre = V["L0.d_hh_ls", "L0.d_int_pre"]
+
+                use "${path}/d_`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_gini_pre d_int_pre {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_pre_hh_ls_int_pre = cov_hh_ls_int_pre if hor == `t'
+                }
+
+                save "${path}/d_`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_results_post
+            log using `outreg_results_post', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_gini_post L(`delay').d_int_po ///
+					     L(`delay').d_`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                        L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                        L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpod_`t'
+  
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+				
+                outreg2 using "${path}/d_gini_results_po.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_po = V["L0.d_hh_ls", "L0.d_int_po"]
+
+                use "${path}/d_`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_gini_post d_int_po {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_post_hh_ls_int_po = cov_hh_ls_int_po if hor == `t'
+                }
+
+                save "${path}/d_`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+			}
+		}
+    }
+}
+
+
+
+*palm
+
+*palma nediff 
+local lagik 2 
+clear all
+local datasets "datap.dta datap_41_83_21.dta datap_96_.dta"
+local delays "0/4"
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+    local prefix "" // v tomto případě úrovně, pro diff část by byl prefix "d_"
+
+    foreach delay in `delays' {
+        local delay_clean = subinstr("`delay'", "/", "_", .)
+
+        foreach ypsilon in `ypsilons' {
+            *** Inicializace IRF struktury
+            clear
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in hh_ls1 palma_ratio_post int_pop_palm {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+            foreach var in hh_ls1 palma_ratio_pre int_pre_palm {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+            gen cov_pre_hh_ls1_int_pre_palm = 0 if hor == 0
+            gen cov_post_hh_ls1_int_pop_palm = 0 if hor == 0
+
+            save "${path}/`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_palm
+            log using `outreg_results_palm', text replace
+
+            forvalues t = 1/10 {
+                use "${path}/`dataset'", clear
+
+                xtivreg2 F`t'.`ypsilon' ///
+                    L(`delay').hh_ls1 L(`delay').palma_ratio_pre L(`delay').int_pre_palm ///
+                    L(`delay').`ypsilon' /// L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kprp`t'
+
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+				
+                outreg2 using "${path}/results_pre_palm.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_pre_palm = V["L0.hh_ls1", "L0.int_pre_palm"]
+
+                use "${path}/`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in hh_ls1 palma_ratio_pre int_pre_palm {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_pre_hh_ls1_int_pre_palm = cov_hh_ls1_int_pre_palm if hor == `t'
+                }
+                save "${path}/`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_palm_post
+            log using `outreg_palm_post', text replace
+
+            forvalues t = 1/10 {
+                use "${path}/`dataset'", clear
+
+                xtivreg2 F`t'.`ypsilon' ///
+                    L(`delay').hh_ls1 L(`delay').palma_ratio_post L(`delay').int_pop_palm ///
+                     L(`delay').`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpop`t'
+
+					// Výpočet AIC a BIC ručně
+                    scalar aic = -2 * e(ll) + 2 * e(df_m)
+                    scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+				
+                outreg2 using "${path}/results_po_palm.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_pop_palm = V["L0.hh_ls1", "L0.int_pop_palm"]
+
+                use "${path}/`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in hh_ls1 palma_ratio_post int_pop_palm {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_post_hh_ls1_int_pop_palm = cov_hh_ls1_int_pop_palm if hor == `t'
+                }
+                save "${path}/`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+        }
+    }
+}
+
+*palma diff 
+local lagik 2 
+clear all
+local datasets "datap.dta datap_41_83_21.dta datap_96_.dta"
+local delays "0/4"
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach delay in `delays' {
+        local delay_clean = subinstr("`delay'", "/", "_", .)
+
+        foreach ypsilon in `ypsilons' {
+            *** Inicializace IRF struktury
+            clear
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in d_hh_ls d_palma_ratio_post d_int_pop_palm {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+            foreach var in d_hh_ls d_palma_ratio_pre d_int_pre_palm {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+            gen cov_pre_hh_ls_int_pre_palm = 0 if hor == 0
+            gen cov_post_hh_ls_int_pop_palm = 0 if hor == 0
+
+            save "${path}/d_`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_palm
+            log using `outreg_results_palm', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_palma_ratio_pre L(`delay').d_int_pre_palm ///
+                    L(`delay').d_`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kprp`t'
+
+                * Výpočet AIC/BIC
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/d_results_pre_palm.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_pre_palm = V["L0.d_hh_ls", "L0.d_int_pre_palm"]
+
+                use "${path}/d_`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_palma_ratio_pre d_int_pre_palm {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_pre_hh_ls_int_pre_palm = cov_hh_ls_int_pre_palm if hor == `t'
+                }
+                save "${path}/d_`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_palm_post
+            log using `outreg_palm_post', text replace
+
+            forv t=1/10 {
+                use "${path}/`dataset'", clear
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_palma_ratio_post L(`delay').d_int_pop_palm ///
+                    L(`delay').d_`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpop`t'
+
+                * Výpočet AIC/BIC
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/d_results_po_palm.xls", append ///
+                 ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                        addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_pop_palm = V["L0.d_hh_ls", "L0.d_int_pop_palm"]
+
+                use "${path}/d_`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_palma_ratio_post d_int_pop_palm {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_post_hh_ls_int_pop_palm = cov_hh_ls_int_pop_palm if hor == `t'
+                }
+                save "${path}/d_`dataset_name'_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+        }
+    }
+}
+
+
+
+*******************************************************************
+*kuznets new\data\tax
+
+* kuzn nediff (finální verze)
+local lagik 2
+clear all
+local datasets "datak.dta datak_41_83_21.dta datak_96_.dta"
+local delays "0/4"
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+    local prefix ""
+
+    foreach delay in `delays' {
+        local delay_clean = subinstr("`delay'", "/", "_", .)
+
+        foreach ypsilon in `ypsilons' {
+            *** Inicializace IRF struktury
+            clear
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in hh_ls1 kuznets_post int_kuzn_po {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+            foreach var in hh_ls1 kuznets_pre int_kuzn_pre {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+            gen cov_pre_hh_ls1_int_kuzn_pre = 0 if hor == 0
+            gen cov_post_hh_ls1_int_kuzn_po = 0 if hor == 0
+
+            save "${path}/`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_kuzn
+            log using `outreg_results_kuzn', text replace
+
+            forvalues t = 1/10 {
+                use "${path}/`dataset'", clear
+
+                xtivreg2 F`t'.`ypsilon' ///
+                    L(`delay').hh_ls1 L(`delay').kuznets_pre L(`delay').int_kuzn_pre ///
+                    L(`delay').`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kprk`t'
+
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/results_pre_kuzn.xls", append ///
+                    ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                    addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_kuzn_pre = V["L0.hh_ls1", "L0.int_kuzn_pre"]
+
+                use "${path}/`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in hh_ls1 kuznets_pre int_kuzn_pre {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_pre_hh_ls1_int_kuzn_pre = cov_hh_ls1_int_kuzn_pre if hor == `t'
+                }
+                save "${path}/`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_kuzn_post
+            log using `outreg_kuzn_post', text replace
+
+            forvalues t = 1/10 {
+                use "${path}/`dataset'", clear
+
+                xtivreg2 F`t'.`ypsilon' ///
+                    L(`delay').hh_ls1 L(`delay').kuznets_post L(`delay').int_kuzn_po ///
+                    L(`delay').`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpok`t'
+
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/results_po_kuzn.xls", append ///
+                    ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                    addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_kuzn_po = V["L0.hh_ls1", "L0.int_kuzn_po"]
+
+                use "${path}/`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in hh_ls1 kuznets_post int_kuzn_po {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_post_hh_ls1_int_kuzn_po = cov_hh_ls1_int_kuzn_po if hor == `t'
+                }
+                save "${path}/`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+        }
+    }
+}
+
+
+
+
+* kuzn diff (opraveno)
+local lagik 2
+clear all
+local datasets "datak.dta datak_41_83_21.dta datak_96_.dta"
+local delays "0/4"
+local ypsilons log_gdp_lcu log_cons_lcu
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach delay in `delays' {
+        local delay_clean = subinstr("`delay'", "/", "_", .)
+
+        foreach ypsilon in `ypsilons' {
+            *** Inicializace IRF struktury
+            clear
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in d_hh_ls d_kuznets_post d_int_kuzn_po {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+            foreach var in d_hh_ls d_kuznets_pre d_int_kuzn_pre {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+            gen cov_pre_hh_ls_int_kuzn_pre = 0 if hor == 0
+            gen cov_post_hh_ls_int_kuzn_po = 0 if hor == 0
+
+            save "${path}/d_`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_kuzn
+            log using `outreg_results_kuzn', text replace
+
+            forv t = 1/10 {
+                use "${path}/`dataset'", clear
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_kuznets_pre L(`delay').d_int_kuzn_pre ///
+                    L(`delay').d_`ypsilon' /// L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kprk`t'
+
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/d_results_pre_kuzn.xls", append ///
+                    ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                    addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_kuzn_pre = V["L0.d_hh_ls", "L0.d_int_kuzn_pre"]
+
+                use "${path}/d_`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_kuznets_pre d_int_kuzn_pre {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_pre_hh_ls_int_kuzn_pre = cov_hh_ls_int_kuzn_pre if hor == `t'
+                }
+                save "${path}/d_`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_kuzn_post
+            log using `outreg_kuzn_post', text replace
+
+            forv t = 1/10 {
+                use "${path}/`dataset'", clear
+                xtivreg2 `ypsilon'_Fd`t' ///
+                    L(`delay').d_hh_ls L(`delay').d_kuznets_post L(`delay').d_int_kuzn_po ///
+                    L(`delay').d_`ypsilon' ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id year)
+                est store vse_Kpok`t'
+
+                scalar aic = -2 * e(ll) + 2 * e(df_m)
+                scalar bic = -2 * e(ll) + e(df_m) * ln(e(N))
+
+                outreg2 using "${path}/d_results_po_kuzn.xls", append ///
+                    ctitle(Horizon `ypsilon' `dataset_name' `t' `delay_clean') ///
+                    addstat(AIC, aic, BIC, bic, adj. R2, e(r2_a))
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls_int_kuzn_po = V["L0.d_hh_ls", "L0.d_int_kuzn_po"]
+
+                use "${path}/d_`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in d_hh_ls d_kuznets_post d_int_kuzn_po {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+                if _rc == 0 {
+                    replace cov_post_hh_ls_int_kuzn_po = cov_hh_ls_int_kuzn_po if hor == `t'
+                }
+                save "${path}/d_`dataset_name'_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+        }
+    }
+}
+
+
+
+
+*******************************************************
+*BIS
+*******************************************************
+
+*baseline
+local lagik 2 
+clear all
+*local datasets "data_bis.dta" // Seznam datasetů
+local datasets "data_bis.dta data_41_83_21bis.dta data_2001bis.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/5"                 // Rozsahy zpoždění
+local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+*local ypsilons log_gdp2015
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach diff in `diff_vars' {
+        if `diff' == 0 local prefix ""
+        if `diff' == 1 local prefix "d_"
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+				foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+
+            foreach var in `prefix'hh_ls1bis {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            save "`prefix'`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis ///
+                    L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_debt_bis_usd ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpr`prefix'`t'
+
+                outreg2 using `prefix'lp_results_pre_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis) se
+
+       
+                use "`prefix'`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis{
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+
+                save "${path}/`prefix'`dataset_name'_bs_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+			}
+        }
+    }
+}
+
+*gini
+local lagik 2 
+clear all
+*local datasets "data_bis.dta" // Seznam datasetů
+local datasets "data_bis.dta data_41_83_21bis.dta data_2001bis.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/5"                 // Rozsahy zpoždění
+local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+*local ypsilons log_gdp2015
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach diff in `diff_vars' {
+        if `diff' == 0 local prefix ""
+        if `diff' == 1 local prefix "d_"
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+				foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in `prefix'hh_ls1bis `prefix'gini_post `prefix'int_po_bis {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+
+            foreach var in `prefix'hh_ls1bis `prefix'gini_pre `prefix'int_pre_bis {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            * Kovariance
+            gen cov_pre_hh_ls1bis_int_pre_bis = 0 if hor == 0
+            gen cov_post_hh_ls1bis_int_po_bis = 0 if hor == 0
+
+            save "`prefix'`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'gini_pre L(`delay').`prefix'int_pre_bis ///
+                    L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_debt_bis_usd ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpr`prefix'`t'
+
+                outreg2 using `prefix'lp_results_pre_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'gini_pre L0.`prefix'int_pre_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1bis_int_pre_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_pre_bis"]
+
+                use "`prefix'`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'gini_pre `prefix'int_pre_bis {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_pre_hh_ls1bis_int_pre_bis = cov_hh_ls1bis_int_pre_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_results_post
+            log using `outreg_results_post', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'gini_post L(`delay').`prefix'int_po_bis ///
+                    L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_debt_bis_usd ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpo`prefix'`t'
+
+                outreg2 using `prefix'lp_results_po_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'gini_post L0.`prefix'int_po_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1bis_int_po_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_po_bis"]
+
+                use "`prefix'`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'gini_post `prefix'int_po_bis {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_post_hh_ls1bis_int_po_bis = cov_hh_ls1bis_int_po_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+			}
+        }
+    }
+}
+
+*palm
+use "data_bis.dta"
+local lagik 2 
+clear all
+local datasets "datap_bis.dta datap_41_83_21bis.dta datap_2001bis.dta" // Seznam datasetů
+*local datasets "data.dta data_41_83_21.dta data_96_.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/5"                 // Rozsahy zpoždění
+local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach diff in `diff_vars' {
+        if `diff' == 0 local prefix ""
+        if `diff' == 1 local prefix "d_"
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+				
+				foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in `prefix'hh_ls1bis `prefix'palma_ratio_post `prefix'int_pop_palm_bis {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+
+            foreach var in `prefix'hh_ls1bis `prefix'palma_ratio_pre `prefix'int_pre_palm_bis {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            * Kovariance
+            gen cov_pre_hh_ls1_int_pre_palm_bis = 0 if hor == 0
+            gen cov_post_hh_ls1_int_pop_palm_bis = 0 if hor == 0
+
+            save "`prefix'`dataset_name'_lp_palm_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_levels
+            log using `outreg_results_levels', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'palma_ratio_pre L(`delay').`prefix'int_pre_palm_bis ///
+                    L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_debt_bis_usd ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpr`prefix'`t'
+
+                outreg2 using `prefix'lp_results_pre_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'gini_pre L0.`prefix'int_pre_palm_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_pre_hh_ls1_int_pre_palm_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_pre_palm_bis"]
+
+                use "`prefix'`dataset_name'_lp_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'palma_ratio_pre `prefix'int_pre_palm_bis {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_pre_hh_ls1_int_pre_palm_bis = cov_pre_hh_ls1_int_pre_palm_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_results_post
+            log using `outreg_results_post', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'palma_ratio_post L(`delay').`prefix'int_pop_palm_bis ///
+                    L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_debt_bis_usd ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpo`prefix'`t'
+
+                outreg2 using `prefix'lp_results_po_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'palma_ratio_post L0.`prefix'int_pop_palm_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_post_hh_ls1_int_pop_palm_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_pop_palm_bis"]
+
+                use "`prefix'`dataset_name'_lp_palm_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'palma_ratio_post `prefix'int_pop_palm_bis {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_post_hh_ls1_int_pop_palm_bis = cov_post_hh_ls1_int_pop_palm_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_palm_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+			}
+        }
+    }
+}
+
+
+*kuznets
+
+local lagik 2 
+clear all
+*local datasets "data.dta" // Seznam datasetů
+local datasets "data_bis.dta data_41_83_21bis.dta data_2001bis.dta" // Seznam datasetů
+local diff_vars 0 1                // 0 = úrovně, 1 = první diference
+local delays "0/5"                 // Rozsahy zpoždění
+local ypsilons log_gdp2015 log_cons_lcu log_cons2015usd
+
+foreach dataset in `datasets' {
+    local dataset_name = subinstr("`dataset'", ".dta", "", .)
+
+    foreach diff in `diff_vars' {
+        if `diff' == 0 local prefix ""
+        if `diff' == 1 local prefix "d_"
+
+        foreach delay in `delays' {
+            local delay_clean = subinstr("`delay'", "/", "_", .)
+
+				foreach ypsilon in `ypsilons'{
+            *** Inicializace IRF struktury
+            clear
+            tempfile JORDA
+            set obs 11
+            gen hor = _n - 1
+
+            foreach var in `prefix'hh_ls1bis `prefix'kuznets_post `prefix'int_kuzn_po_bis {
+                gen b_post_`var' = 0 if hor == 0
+                gen se_post_`var' = 0 if hor == 0
+            }
+
+            foreach var in `prefix'hh_ls1bis `prefix'kuznets_pre `prefix'int_kuzn_pre_bis {
+                gen b_pre_`var' = 0 if hor == 0
+                gen se_pre_`var' = 0 if hor == 0
+            }
+
+            * Kovariance
+            gen cov_pre_hh_ls1_int_kuzn_pre_bis = 0 if hor == 0
+            gen cov_post_hh_ls1_int_kuzn_po_bis = 0 if hor == 0
+
+            save "`prefix'`dataset_name'_lp_kuzn_`ypsilon'_`delay_clean'.dta", empty replace
+
+            * === PRE OBDOBÍ ===
+            tempname outreg_results_palm
+            log using `outreg_results_palm', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'kuznets_pre L(`delay').`prefix'int_kuzn_pre_bis ///
+					L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kprp`prefix'`t'
+
+                outreg2 using `prefix'lp_results_pre_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'kuznets_pre L0.`prefix'int_kuzn_pre_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_kuzn_pre_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_kuzn_pre_bis"]
+
+                use "`prefix'`dataset_name'_lp_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'kuznets_pre `prefix'int_kuzn_pre_bis {
+                    replace b_pre_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_pre_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_pre_hh_ls1_int_kuzn_pre_bis = cov_hh_ls1_int_kuzn_pre_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+
+            * === POST OBDOBÍ ===
+            tempname outreg_kuzn_post
+            log using `outreg_kuzn_post', text replace
+
+            forv t=1/10 {
+                use "`dataset'", clear
+				*keep if region_adj == "Evropa"
+                xtivreg2 F`t'.`prefix'`ypsilon' ///
+                    L(`delay').`prefix'hh_ls1bis L(`delay').`prefix'kuznets_post L(`delay').`prefix'int_kuzn_po_bis ///
+					L(0/1).d_log_gdp_pc2015 ///L(0/1).d_log_rhh_ls_abs ///
+                    L(0/`lagik').lrate_adj L(0/`lagik').srate_adj L(0/1).cpi_adj ///
+                    L(0/1).NID_NGDP L(0/1).BCA_NGDPD, fe robust cluster(id)
+                est store vse_Kpop`prefix'`t'
+
+                outreg2 using `prefix'lp_results_po_`delay_clean'.xls, append ///
+                    ctitle(Horizon `t') keep(L0.`prefix'hh_ls1bis L0.`prefix'kuznets_post L0.`prefix'int_kuzn_po_bis) se
+
+                matrix V = e(V)
+                cap scalar cov_hh_ls1_int_kuzn_po_bis = V["L0.`prefix'hh_ls1bis", "L0.`prefix'int_kuzn_po_bis"]
+
+                use "`prefix'`dataset_name'_lp_kuzn_`ypsilon'_`delay_clean'.dta", clear
+                foreach var in `prefix'hh_ls1bis `prefix'kuznets_post `prefix'int_kuzn_po_bis {
+                    replace b_post_`var' = _b[L0.`var'] if hor == `t'
+                    replace se_post_`var' = _se[L0.`var'] if hor == `t'
+                }
+
+                if _rc == 0 {
+                    replace cov_post_hh_ls1_int_kuzn_po_bis = cov_hh_ls1_int_kuzn_po_bis if hor == `t'
+                }
+
+                save "${path}/`prefix'`dataset_name'_lp_kuzn_`ypsilon'_`delay_clean'.dta", replace
+            }
+            log close
+			}
+		}
+    }
+}
+
+
+
+
+
+
+
+
